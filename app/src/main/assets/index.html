@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overlay Test</title>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 16px; text-align: center; background: #fff; color: #111; }
+  h2 { margin: 8px 0; }
+  #count { font-size: 48px; margin: 12px 0; }
+  button { font-size: 18px; padding: 12px 20px; border: 0; border-radius: 10px; background: #2563eb; color: #fff; }
+  p { color: #555; font-size: 14px; }
+</style>
+</head>
+<body>
+  <h2>Overlay jalan!</h2>
+  <p>HTML ini tampil di atas aplikasi lain.</p>
+  <div id="count">0</div>
+  <button onclick="tap()">Tap aku</button>
+  <p id="clock"></p>
+<script>
+  var n = 0;
+  function tap() {
+    n++;
+    document.getElementById('count').textContent = n;
+    document.body.style.background = 'hsl(' + (n * 40 % 360) + ', 80%, 92%)';
+  }
+  setInterval(function () {
+    document.getElementById('clock').textContent = new Date().toLocaleTimeString();
+  }, 1000);
+</script>
+</body>
+</html>
