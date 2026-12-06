@@ -10,18 +10,26 @@ import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.IBinder;
 import android.provider.Settings;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class OverlayService extends Service {
 
+    // Nama file HTML di folder app/src/main/assets
+    private static final String PAGE = "Chat_v19.html";
+
     private WindowManager wm;
+    private WindowManager.LayoutParams lp;
     private View overlay;
     private WebView web;
 
@@ -58,24 +66,56 @@ public class OverlayService extends Service {
         startForeground(1, n);
     }
 
+    // Jendela bisa menerima keyboard hanya saat disentuh,
+    // dan kembali tidak fokus saat menyentuh di luar overlay.
+    private void setWindowFocusable(boolean focusable) {
+        if (overlay == null || lp == null) return;
+        int old = lp.flags;
+        if (focusable) {
+            lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        } else {
+            lp.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        }
+        if (lp.flags != old) {
+            wm.updateViewLayout(overlay, lp);
+        }
+    }
+
     private void showOverlay() {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        DisplayMetrics dm = getResources().getDisplayMetrics();
 
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
 
-        // NOT_FOCUSABLE: sentuhan ke overlay jalan, tapi keyboard tidak muncul
-        // dan tombol Back tetap untuk aplikasi di bawahnya.
-        final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                dp(300), dp(380), type,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+        int w = (int) (dm.widthPixels * 0.94f);
+        int h = (int) (dm.heightPixels * 0.5f);
+
+        lp = new WindowManager.LayoutParams(
+                w, h, type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+                        | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
-        lp.x = dp(20);
-        lp.y = dp(120);
+        lp.x = (dm.widthPixels - w) / 2;
+        lp.y = dp(8);
+        lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
 
-        final LinearLayout box = new LinearLayout(this);
+        final LinearLayout box = new LinearLayout(this) {
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent ev) {
+                int action = ev.getAction();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    setWindowFocusable(true);
+                } else if (action == MotionEvent.ACTION_OUTSIDE) {
+                    setWindowFocusable(false);
+                }
+                return super.dispatchTouchEvent(ev);
+            }
+        };
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackgroundColor(Color.parseColor("#222222"));
 
@@ -131,9 +171,14 @@ public class OverlayService extends Service {
 
         // Isi: HTML dari assets
         web = new WebView(this);
-        web.getSettings().setJavaScriptEnabled(true);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        web.setWebViewClient(new WebViewClient());
+        web.setWebChromeClient(new WebChromeClient());
         web.setBackgroundColor(Color.WHITE);
-        web.loadUrl("file:///android_asset/index.html");
+        web.loadUrl("file:///android_asset/" + PAGE);
         box.addView(web, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -157,4 +202,4 @@ public class OverlayService extends Service {
     private int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density);
     }
-          }
+}
